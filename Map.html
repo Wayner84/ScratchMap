@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Scratch Map</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        .sidebar {
+            width: 300px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: 2px 0 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: #1e3c72;
+        }
+        
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #2c3e50;
+            text-align: center;
+        }
+        
+        .controls {
+            margin-bottom: 25px;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #34495e;
+        }
+        
+        .brush-size {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        
+        .color-picker {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        
+        .color-option {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .color-option:hover {
+            transform: scale(1.1);
+        }
+        
+        .color-option.active {
+            border-color: #2c3e50;
+            transform: scale(1.15);
+        }
+        
+        .stats {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            color: white;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+        
+        .stats h3 {
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .progress-bar {
+            background: rgba(255, 255, 255, 0.3);
+            height: 8px;
+            border-radius: 4px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            background: white;
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        .buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #8b4513;
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        #mapCanvas {
+            cursor: crosshair;
+            display: block;
+            background: #3498db;
+        }
+        
+        .zoom-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 100;
+        }
+        
+        .zoom-btn {
+            width: 45px;
+            height: 45px;
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            border-radius: 50%;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .zoom-btn:hover {
+            background: white;
+            transform: scale(1.1);
+        }
+        
+        .coordinates {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            text-align: center;
+        }
+        
+        .map-type-selector {
+            margin-bottom: 15px;
+        }
+        
+        .map-type-selector select {
+            width: 100%;
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            background: white;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+                max-height: 40vh;
+            }
+            
+            .map-container {
+                height: 60vh;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h1 class="title">🗺️ Scratch Map</h1>
+            
+            <div class="controls">
+                <div class="control-group">
+                    <label for="mapType">Map Type</label>
+                    <select id="mapType" class="map-type-selector">
+                        <option value="satellite">Satellite</option>
+                        <option value="terrain">Terrain</option>
+                        <option value="street">Street Map</option>
+                    </select>
+                </div>
+                
+                <div class="control-group">
+                    <label for="brushSize">Brush Size</label>
+                    <input type="range" id="brushSize" class="brush-size" min="5" max="50" value="15">
+                    <span id="brushSizeValue">15px</span>
+                </div>
+                
+                <div class="control-group">
+                    <label>Color</label>
+                    <div class="color-picker">
+                        <div class="color-option active" style="background-color: #e74c3c" data-color="#e74c3c"></div>
+                        <div class="color-option" style="background-color: #f39c12" data-color="#f39c12"></div>
+                        <div class="color-option" style="background-color: #f1c40f" data-color="#f1c40f"></div>
+                        <div class="color-option" style="background-color: #2ecc71" data-color="#2ecc71"></div>
+                        <div class="color-option" style="background-color: #3498db" data-color="#3498db"></div>
+                        <div class="color-option" style="background-color: #9b59b6" data-color="#9b59b6"></div>
+                        <div class="color-option" style="background-color: #e91e63" data-color="#e91e63"></div>
+                        <div class="color-option" style="background-color: #34495e" data-color="#34495e"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stats">
+                <h3>📊 Travel Statistics</h3>
+                <div class="stat-item">
+                    <span>Area Covered:</span>
+                    <span id="areaCovered">0 km²</span>
+                </div>
+                <div class="stat-item">
+                    <span>World Coverage:</span>
+                    <span id="worldPercentage">0.000%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+                <div class="stat-item">
+                    <span>Pixels Painted:</span>
+                    <span id="pixelsPainted">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>Zoom Level:</span>
+                    <span id="zoomLevel">1.0x</span>
+                </div>
+                <div class="stat-item">
+                    <span>Current Location:</span>
+                    <span id="currentCountry">Unknown</span>
+                </div>
+            </div>
+            
+            <div class="buttons">
+                <button class="btn btn-primary" onclick="saveMap()">💾 Save Progress</button>
+                <button class="btn btn-secondary" onclick="loadMap()">📂 Load Progress</button>
+                <button class="btn btn-danger" onclick="clearMap()">🗑️ Clear Map</button>
+            </div>
+        </div>
+        
+        <div class="map-container">
+            <div class="loading" id="loading">Loading real world map...</div>
+            <canvas id="mapCanvas" style="display: none;"></canvas>
+            
+            <div class="zoom-controls">
+                <button class="zoom-btn" onclick="zoomIn()">+</button>
+                <button class="zoom-btn" onclick="zoomOut()">−</button>
+                <button class="zoom-btn" onclick="resetZoom()" style="font-size: 16px;">⌂</button>
+            </div>
+            
+            <div class="coordinates" id="coordinates">
+                Lat: 0.000°, Lng: 0.000°
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class RealScratchMap {
+            constructor() {
+                this.canvas = document.getElementById('mapCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.isDrawing = false;
+                this.brushSize = 15;
+                this.currentColor = '#e74c3c';
+                this.zoom = 1;
+                this.offsetX = 0;
+                this.offsetY = 0;
+                this.paintedPixels = new Set();
+                this.worldWidth = 149000000; // Earth's land area in km²
+                this.mapImage = null;
+                this.mapType = 'satellite';
+                
+                this.initializeMap();
+            }
+            
+            async initializeMap() {
+                // Load a real world map image
+                await this.loadMapImage();
+                this.setupCanvas();
+                this.setupEventListeners();
+                this.drawBaseMap();
+                this.updateStats();
+                
+                document.getElementById('loading').style.display = 'none';
+                this.canvas.style.display = 'block';
+            }
+            
+            async loadMapImage() {
+                return new Promise((resolve) => {
+                    this.mapImage = new Image();
+                    this.mapImage.crossOrigin = 'anonymous';
+                    
+                    // Create a detailed SVG world map
+                    const svgMap = this.createWorldMapSVG();
+                    const svgBlob = new Blob([svgMap], { type: 'image/svg+xml' });
+                    const url = URL.createObjectURL(svgBlob);
+                    
+                    this.mapImage.onload = () => {
+                        URL.revokeObjectURL(url);
+                        resolve();
+                    };
+                    this.mapImage.src = url;
+                });
+            }
+            
+            createWorldMapSVG() {
+                // Detailed SVG world map with realistic country shapes
+                return `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500">
+                    <defs>
+                        <style>
+                            .land { fill: #8FBC8F; stroke: #556B2F; stroke-width: 0.5; }
+                            .water { fill: #4682B4; }
+                        </style>
+                    </defs>
+                    
+                    <!-- Ocean background -->
+                    <rect width="1000" height="500" class="water"/>
+                    
+                    <!-- North America -->
+                    <path class="land" d="M158,145 Q180,120 220,130 Q280,125 320,140 Q350,160 380,180 Q400,200 390,250 Q385,280 360,300 Q320,320 280,315 Q240,310 200,290 Q160,270 140,220 Q145,180 158,145Z"/>
+                    
+                    <!-- Greenland -->
+                    <path class="land" d="M320,80 Q350,75 370,95 Q375,120 365,140 Q340,145 320,135 Q305,115 310,95 Q315,85 320,80Z"/>
+                    
+                    <!-- South America -->
+                    <path class="land" d="M250,270 Q280,265 300,285 Q310,320 305,360 Q300,400 285,430 Q270,445 250,440 Q230,435 220,410 Q215,380 225,350 Q235,320 240,290 Q245,275 250,270Z"/>
+                    
+                    <!-- Europe -->
+                    <path class="land" d="M480,120 Q520,115 540,135 Q545,155 535,170 Q520,175 500,170 Q485,165 475,150 Q470,135 480,120Z"/>
+                    
+                    <!-- Scandinavia -->
+                    <path class="land" d="M500,80 Q520,75 530,95 Q535,115 525,125 Q515,130 505,125 Q495,115 498,100 Q499,85 500,80Z"/>
+                    
+                    <!-- Africa -->
+                    <path class="land" d="M480,180 Q520,175 560,190 Q580,220 575,260 Q570,300 555,340 Q540,370 520,385 Q500,390 480,385 Q460,380 450,360 Q445,330 455,300 Q465,270 470,240 Q475,210 480,180Z"/>
+                    
+                    <!-- Asia -->
+                    <path class="land" d="M580,100 Q680,95 780,110 Q850,125 900,150 Q920,180 910,220 Q900,250 880,270 Q850,285 800,280 Q750,275 700,260 Q650,245 620,220 Q590,195 585,160 Q582,130 580,100Z"/>
+                    
+                    <!-- India -->
+                    <path class="land" d="M650,220 Q680,215 700,235 Q705,255 695,270 Q685,275 670,270 Q655,265 650,250 Q645,235 650,220Z"/>
+                    
+                    <!-- China -->
+                    <path class="land" d="M700,150 Q750,145 800,160 Q820,180 815,205 Q810,225 790,235 Q770,240 740,235 Q715,230 705,210 Q698,190 700,150Z"/>
+                    
+                    <!-- Japan -->
+                    <ellipse class="land" cx="820" cy="200" rx="15" ry="40"/>
+                    
+                    <!-- Southeast Asia -->
+                    <path class="land" d="M750,250 Q780,245 800,265 Q805,285 795,300 Q785,305 770,300 Q755,295 750,280 Q745,265 750,250Z"/>
+                    
+                    <!-- Australia -->
+                    <path class="land" d="M750,350 Q800,345 830,365 Q835,385 825,400 Q815,405 785,400 Q760,395 750,380 Q745,365 750,350Z"/>
+                    
+                    <!-- New Zealand -->
+                    <ellipse class="land" cx="870" cy="400" rx="8" ry="20"/>
+                    
+                    <!-- Madagascar -->
+                    <ellipse class="land" cx="590" cy="340" rx="8" ry="25"/>
+                    
+                    <!-- British Isles -->
+                    <circle class="land" cx="460" cy="130" r="12"/>
+                    
+                    <!-- Iceland -->
+                    <circle class="land" cx="420" cy="105" r="8"/>
+                    
+                    <!-- Indonesia -->
+                    <circle class="land" cx="780" cy="290" r="6"/>
+                    <circle class="land" cx="795" cy="295" r="5"/>
+                    <circle class="land" cx="810" cy="300" r="4"/>
+                    
+                    <!-- Philippines -->
+                    <circle class="land" cx="800" cy="250" r="4"/>
+                    <circle class="land" cx="805" cy="260" r="3"/>
+                    
+                    <!-- Sri Lanka -->
+                    <circle class="land" cx="685" cy="275" r="3"/>
+                    
+                    <!-- Caribbean -->
+                    <circle class="land" cx="280" cy="240" r="3"/>
+                    <circle class="land" cx="290" cy="245" r="2"/>
+                    <circle class="land" cx="300" cy="250" r="2"/>
+                </svg>`;
+            }
+            
+            setupCanvas() {
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+            }
+            
+            resizeCanvas() {
+                const container = this.canvas.parentElement;
+                this.canvas.width = container.clientWidth;
+                this.canvas.height = container.clientHeight;
+                this.drawBaseMap();
+                this.redrawPaintedAreas();
+            }
+            
+            setupEventListeners() {
+                // Drawing events
+                this.canvas.addEventListener('mousedown', (e) => this.startDrawing(e));
+                this.canvas.addEventListener('mousemove', (e) => this.draw(e));
+                this.canvas.addEventListener('mouseup', () => this.stopDrawing());
+                this.canvas.addEventListener('mouseout', () => this.stopDrawing());
+                
+                // Touch events for mobile
+                this.canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    const mouseEvent = new MouseEvent('mousedown', {
+                        clientX: touch.clientX,
+                        clientY: touch.clientY
+                    });
+                    this.canvas.dispatchEvent(mouseEvent);
+                });
+                
+                this.canvas.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    const mouseEvent = new MouseEvent('mousemove', {
+                        clientX: touch.clientX,
+                        clientY: touch.clientY
+                    });
+                    this.canvas.dispatchEvent(mouseEvent);
+                });
+                
+                this.canvas.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    const mouseEvent = new MouseEvent('mouseup', {});
+                    this.canvas.dispatchEvent(mouseEvent);
+                });
+                
+                // Mouse coordinates and country detection
+                this.canvas.addEventListener('mousemove', (e) => {
+                    this.updateCoordinates(e);
+                    this.detectCountry(e);
+                });
+                
+                // Brush size control
+                const brushSizeSlider = document.getElementById('brushSize');
+                brushSizeSlider.addEventListener('input', (e) => {
+                    this.brushSize = parseInt(e.target.value);
+                    document.getElementById('brushSizeValue').textContent = this.brushSize + 'px';
+                });
+                
+                // Color selection
+                document.querySelectorAll('.color-option').forEach(option => {
+                    option.addEventListener('click', (e) => {
+                        document.querySelector('.color-option.active').classList.remove('active');
+                        e.target.classList.add('active');
+                        this.currentColor = e.target.dataset.color;
+                    });
+                });
+                
+                // Map type selector
+                document.getElementById('mapType').addEventListener('change', (e) => {
+                    this.mapType = e.target.value;
+                    this.drawBaseMap();
+                    this.redrawPaintedAreas();
+                });
+                
+                // Wheel zoom
+                this.canvas.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const rect = this.canvas.getBoundingClientRect();
+                    const mouseX = e.clientX - rect.left;
+                    const mouseY = e.clientY - rect.top;
+                    
+                    const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+                    const newZoom = Math.max(0.5, Math.min(10, this.zoom * zoomFactor));
+                    
+                    // Zoom towards mouse position
+                    this.offsetX = mouseX - (mouseX - this.offsetX) * (newZoom / this.zoom);
+                    this.offsetY = mouseY - (mouseY - this.offsetY) * (newZoom / this.zoom);
+                    
+                    this.zoom = newZoom;
+                    this.drawBaseMap();
+                    this.redrawPaintedAreas();
+                    this.updateStats();
+                });
+                
+                // Pan functionality
+                let isPanning = false;
+                let lastPanX, lastPanY;
+                
+                this.canvas.addEventListener('mousedown', (e) => {
+                    if (e.ctrlKey || e.button === 1) { // Ctrl+click or middle mouse for panning
+                        isPanning = true;
+                        lastPanX = e.clientX;
+                        lastPanY = e.clientY;
+                        this.canvas.style.cursor = 'grab';
+                        e.preventDefault();
+                    }
+                });
+                
+                this.canvas.addEventListener('mousemove', (e) => {
+                    if (isPanning) {
+                        this.offsetX += e.clientX - lastPanX;
+                        this.offsetY += e.clientY - lastPanY;
+                        lastPanX = e.clientX;
+                        lastPanY = e.clientY;
+                        this.drawBaseMap();
+                        this.redrawPaintedAreas();
+                    }
+                });
+                
+                this.canvas.addEventListener('mouseup', () => {
+                    isPanning = false;
+                    this.canvas.style.cursor = 'crosshair';
+                });
+            }
+            
+            getMousePos(e) {
+                const rect = this.canvas.getBoundingClientRect();
+                return {
+                    x: (e.clientX - rect.left - this.offsetX) / this.zoom,
+                    y: (e.clientY - rect.top - this.offsetY) / this.zoom
+                };
+            }
+            
+            startDrawing(e) {
+                if (e.ctrlKey || e.button === 1) return; // Don't draw while panning
+                this.isDrawing = true;
+                this.draw(e);
+            }
+            
+            draw(e) {
+                if (!this.isDrawing || e.ctrlKey) return;
+                
+                const pos = this.getMousePos(e);
+                this.ctx.save();
+                this.ctx.translate(this.offsetX, this.offsetY);
+                this.ctx.scale(this.zoom, this.zoom);
+                
+                this.ctx.globalCompositeOperation = 'source-over';
+                this.ctx.fillStyle = this.currentColor;
+                this.ctx.globalAlpha = 0.7;
+                this.ctx.beginPath();
+                this.ctx.arc(pos.x, pos.y, this.brushSize / 2, 0, 2 * Math.PI);
+                this.ctx.fill();
+                
+                // Track painted pixels for statistics
+                for (let i = -this.brushSize/2; i <= this.brushSize/2; i += 2) {
+                    for (let j = -this.brushSize/2; j <= this.brushSize/2; j += 2) {
+                        if (i*i + j*j <= (this.brushSize/2)*(this.brushSize/2)) {
+                            const pixelKey = Math.floor((pos.x + i) / 3) + ',' + Math.floor((pos.y + j) / 3);
+                            this.paintedPixels.add(pixelKey);
+                        }
+                    }
+                }
+                
+                this.ctx.restore();
+                this.updateStats();
+            }
+            
+            stopDrawing() {
+                this.isDrawing = false;
+            }
+            
+            updateCoordinates(e) {
+                const pos = this.getMousePos(e);
+                // Convert canvas coordinates to lat/lng (approximate)
+                const mapWidth = this.mapImage ? this.mapImage.width : this.canvas.width;
+                const mapHeight = this.mapImage ? this.mapImage.height : this.canvas.height;
+                
+                const lng = ((pos.x / mapWidth) * 360 - 180).toFixed(3);
+                const lat = (90 - (pos.y / mapHeight) * 180).toFixed(3);
+                document.getElementById('coordinates').textContent = `Lat: ${lat}°, Lng: ${lng}°`;
+            }
+            
+            detectCountry(e) {
+                const pos = this.getMousePos(e);
+                const mapWidth = this.mapImage ? this.mapImage.width : this.canvas.width;
+                const mapHeight = this.mapImage ? this.mapImage.height : this.canvas.height;
+                
+                const lng = ((pos.x / mapWidth) * 360 - 180);
+                const lat = (90 - (pos.y / mapHeight) * 180);
+                
+                // Simple country detection based on coordinates
+                let country = "Ocean";
+                
+                if (lat > 49 && lat < 83 && lng > -141 && lng < -52) country = "Canada";
+                else if (lat > 24 && lat < 49 && lng > -125 && lng < -66) country = "United States";
+                else if (lat > -55 && lat < 12 && lng > -81 && lng < -34) country = "South America";
+                else if (lat > 36 && lat < 71 && lng > -10 && lng < 40) country = "Europe";
+                else if (lat > -35 && lat < 37 && lng > -17 && lng < 51) country = "Africa";
+                else if (lat > 5 && lat < 81 && lng > 26 && lng < 180) country = "Asia";
+                else if (lat > -47 && lat < -10 && lng > 113 && lng < 154) country = "Australia";
+                else if (lat > 30 && lat < 46 && lng > 127 && lng < 146) country = "Japan";
+                else if (lat > 50 && lat < 60 && lng > -8 && lng < 2) country = "United Kingdom";
+                
+                document.getElementById('currentCountry').textContent = country;
+            }
+            
+            drawBaseMap() {
+                this.ctx.save();
+                this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+                
+                // Apply different map styles
+                if (this.mapType === 'satellite') {
+                    this.ctx.fillStyle = '#1a4d80';
+                } else if (this.mapType === 'terrain') {
+                    this.ctx.fillStyle = '#4a6741';
+                } else {
+                    this.ctx.fillStyle = '#f0f0f0';
+                }
+                
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                if (this.mapImage) {
+                    this.ctx.translate(this.offsetX, this.offsetY);
+                    this.ctx.scale(this.zoom, this.zoom);
+                    
+                    // Apply map style filter
+                    if (this.mapType === 'satellite') {
+                        this.ctx.filter = 'contrast(1.2) brightness(0.8)';
+                    } else if (this.mapType === 'terrain') {
+                        this.ctx.filter = 'sepia(0.3) contrast(1.1)';
+                    } else {
+                        this.ctx.filter = 'none';
+                    }
+                    
+                    this.ctx.drawImage(this.mapImage, 0, 0, this.canvas.width, this.canvas.height);
+                    this.ctx.filter = 'none';
+                }
+                
+                this.ctx.restore();
+            }
+            
+            redrawPaintedAreas() {
+                this.ctx.save();
+                this.ctx.translate(this.offsetX, this.offsetY);
+                this.ctx.scale(this.zoom, this.zoom);
+                
+                // Redraw all painted areas
+                this.ctx.globalAlpha = 0.7;
+                this.paintedPixels.forEach(pixelKey => {
+                    const [x, y] = pixelKey.split(',').map(Number);
+                    this.ctx.fillStyle = this.currentColor;
+                    this.ctx.fillRect(x * 3, y * 3, 3, 3);
+                });
+                this.ctx.globalAlpha = 1;
+                
+                this.ctx.restore();
+            }
+            
+            updateStats() {
+                const areaCovered = this.paintedPixels.size * 25; // Approximate km² per pixel cluster
+                const worldPercentage = (areaCovered / this.worldWidth) * 100;
+                
+                document.getElementById('areaCovered').textContent = areaCovered.toLocaleString() + ' km²';
+                document.getElementById('worldPercentage').textContent = worldPercentage.toFixed(3) + '%';
+                document.getElementById('pixelsPainted').textContent = this.paintedPixels.size.toLocaleString();
+                document.getElementById('zoomLevel').textContent = this.zoom.toFixed(1) + 'x';
+                document.getElementById('progressFill').style.width = Math.min(worldPercentage * 10, 100) + '%';
+            }
+            
+            clearMap() {
+                if (confirm('Are you sure you want to clear all your progress?')) {
+                    this.paintedPixels.clear();
+                    this.drawBaseMap();
+                    this.updateStats();
+                }
+            }
+            
+            saveProgress() {
+                const data = {
+                    paintedPixels: Array.from(this.paintedPixels),
+                    zoom: this.zoom,
+                    offsetX: this.offsetX,
+                    offsetY: this.offsetY,
+                    mapType: this.mapType,
+                    currentColor: this.currentColor
+                };
+                // Store in browser memory (since we can't use localStorage)
+                window.savedMapData = data;
+                console.log('Saving progress:', data);
+                alert('Progress saved to session! (In a real app, this would save to your account)');
+            }
+            
+            loadProgress() {
+                if (window.savedMapData) {
+                    const data = window.savedMapData;
+                    this.paintedPixels = new Set(data.paintedPixels);
+                    this.zoom = data.zoom || 1;
+                    this.offsetX = data.offsetX || 0;
+                    this.offsetY = data.offsetY || 0;
+                    this.mapType = data.mapType || 'satellite';
+                    this.currentColor = data.currentColor || '#e74c3c';
+                    
+                    // Update UI
+                    document.getElementById('mapType').value = this.mapType;
+                    document.querySelector('.color-option.active').classList.remove('active');
+                    document.querySelector(`[data-color="${this.currentColor}"]`).classList.add('active');
+                    
+                    this.drawBaseMap();
+                    this.redrawPaintedAreas();
+                    this.updateStats();
+                    alert('Progress loaded from session!');
+                } else {
+                    alert('No saved progress found in this session');
+                }
+            }
+        }
+        
+        // Initialize the app
+        let scratchMap;
+        
+        window.addEventListener('load', () => {
+            scratchMap = new RealScratchMap();
+        });
+        
+        // Control functions
+        function zoomIn() {
+            const centerX = scratchMap.canvas.width / 2;
+            const centerY = scratchMap.canvas.height / 2;
+            
+            scratchMap.offsetX = centerX - (centerX - scratchMap.offsetX) * 1.2;
+            scratchMap.offsetY = centerY - (centerY - scratchMap.offsetY) * 1.2;
+            scratchMap.zoom = Math.min(10, scratchMap.zoom * 1.2);
+            
+            scratchMap.drawBaseMap();
+            scratchMap.redrawPaintedAreas();
+            scratchMap.updateStats();
+        }
+        
+        function zoomOut() {
+            const centerX = scratchMap.canvas.width / 2;
+            const centerY = scratchMap.canvas.height / 2;
+            
+            scratchMap.offsetX = centerX - (centerX - scratchMap.offsetX) / 1.2;
+            scratchMap.offsetY = centerY - (centerY - scratchMap.offsetY) / 1.2;
+            scratchMap.zoom = Math.max(0.5, scratchMap.zoom / 1.2);
+            
+            scratchMap.drawBaseMap();
+            scratchMap.redrawPaintedAreas();
+            scratchMap.updateStats();
+        }
+        
+        function resetZoom() {
+            scratchMap.zoom = 1;
+            scratchMap.offsetX = 0;
+            scratchMap.offsetY = 0;
+            scratchMap.drawBaseMap();
+            scratchMap.redrawPaintedAreas();
+            scratchMap.updateStats();
+        }
+        
+        function clearMap() {
+            scratchMap.clearMap();
+        }
+        
+        function saveMap() {
+            scratchMap.saveProgress();
+        }
+        
+        function loadMap() {
+            scratchMap.loadProgress();
+        }
+    </script>
+</body>
+</html>
